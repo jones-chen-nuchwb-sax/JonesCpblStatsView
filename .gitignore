@@ -1,0 +1,16 @@
+# 虛擬環境與 Python 快取
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# 資料庫
+*.db
+
+# 抓取的原始資料（HTML / JSON / CSV）與執行紀錄
+data/
+*.html
+!index.html
+*.json
+*.csv
+*.log

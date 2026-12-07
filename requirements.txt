@@ -1,0 +1,7 @@
+requests==2.34.2
+beautifulsoup4==4.15.0
+SQLAlchemy==2.1.10
+fastapi==0.165.2
+uvicorn==0.56.0
+numpy==2.5.5
+pytest==9.2.0
