@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CPBL 進階數據</title>
+<style>
+  :root {
+    --bg: #f4f5f7;
+    --card: #ffffff;
+    --text: #1d2433;
+    --muted: #6b7385;
+    --line: #e3e6ec;
+    --head: #f7f8fa;
+    --zebra: #fafbfc;
+    --hover: #eef3fb;
+    --primary: #1f3a5f;
+    --primary-hover: #2b4f80;
+    --accent: #c8342b;
+    --adv: #f2f6fc;
+    --adv-head: #e6eef9;
+    --error: #b42318;
+    --radius: 10px;
+    --shadow: 0 1px 2px rgba(16, 24, 40, .06), 0 1px 3px rgba(16, 24, 40, .08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f141b; --card: #171e28; --text: #e6e9ef; --muted: #9aa3b2;
+      --line: #273142; --head: #1c2430; --zebra: #19212c; --hover: #1f2a3a;
+      --primary: #5b8fd6; --primary-hover: #77a3e0; --accent: #ef6b62;
+      --adv: #18222f; --adv-head: #1d2a3b; --error: #f97066;
+      --shadow: none;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", "Microsoft JhengHei", "PingFang TC", sans-serif;
+    font-size: 15px; line-height: 1.5;
+  }
+
+  header { background: var(--primary); color: #fff; }
+  @media (prefers-color-scheme: dark) { header { background: #131b26; border-bottom: 1px solid var(--line); } }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+  header .wrap { padding-top: 22px; padding-bottom: 22px; }
+  header h1 { margin: 0; font-size: 24px; letter-spacing: .02em; }
+  header h1 span { color: #f3b8b3; font-weight: 600; }
+  header p { margin: 4px 0 0; font-size: 13px; opacity: .8; }
+
+  main.wrap { padding-top: 24px; padding-bottom: 24px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    box-shadow: var(--shadow); padding: 20px; margin-bottom: 24px;
+  }
+  .card > h2 {
+    margin: 0 0 16px; font-size: 17px; display: flex; align-items: center; gap: 8px;
+  }
+  .card > h2::before {
+    content: ""; width: 4px; height: 18px; border-radius: 2px; background: var(--accent);
+  }
+
+  /* 查詢控制列 */
+  form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; margin-bottom: 16px; }
+  .field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+  select, button { font: inherit; font-size: 14px; }
+  select {
+    min-width: 110px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--card); color: var(--text);
+  }
+  select:focus, button:focus-visible, input:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+  .check { flex-direction: row; align-items: center; gap: 6px; font-size: 14px; color: var(--text); padding-bottom: 8px; }
+  .check input { width: 16px; height: 16px; accent-color: var(--primary); }
+  button {
+    padding: 8px 20px; border: 0; border-radius: 8px; cursor: pointer;
+    background: var(--primary); color: #fff; font-weight: 600;
+  }
+  button:hover { background: var(--primary-hover); }
+
+  /* 表格 */
+  .scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }
+  .scroll.tall { max-height: 380px; overflow-y: auto; }
+  table { border-collapse: collapse; white-space: nowrap; width: 100%; font-size: 14px; }
+  th, td { padding: 8px 12px; border-bottom: 1px solid var(--line); text-align: left; }
+  th {
+    position: sticky; top: 0; z-index: 1; background: var(--head);
+    font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: .03em;
+  }
+  tbody tr:nth-child(even) td { background: var(--zebra); }
+  tbody tr:hover td { background: var(--hover); }
+  tbody tr:last-child td { border-bottom: 0; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  td.adv { background: var(--adv); font-weight: 600; }
+  th.adv { background: var(--adv-head); color: var(--primary); }
+  th.adv-start, td.adv-start { border-left: 2px solid var(--line); }
+  td.value { font-weight: 700; color: var(--primary); }
+  td.dim { color: var(--muted); }
+  .q { color: #1b6b3a; font-weight: 700; }
+  @media (prefers-color-scheme: dark) { .q { color: #7fd3a0; } }
+
+  a[data-id] { color: var(--primary); cursor: pointer; font-weight: 600; text-decoration: none; }
+  a[data-id]:hover { text-decoration: underline; }
+
+  .team { display: inline-flex; align-items: center; gap: 6px; }
+  .team::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--team, #9aa3b2); }
+
+  .rank {
+    display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px;
+    border-radius: 12px; font-size: 12px; font-weight: 700; color: var(--muted);
+  }
+  .rank.r1 { background: #f5d76e; color: #5c4700; }
+  .rank.r2 { background: #d9dde3; color: #3d4350; }
+  .rank.r3 { background: #e5b58a; color: #5a3312; }
+
+  /* 球員卡 */
+  #player-detail:not(:empty) { margin-top: 20px; padding-top: 20px; border-top: 1px dashed var(--line); }
+  .player-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 12px; margin-bottom: 4px; }
+  .player-head h3 { margin: 0; font-size: 22px; }
+  .pill {
+    display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px;
+    background: var(--head); border: 1px solid var(--line); color: var(--muted);
+  }
+  .player-head .season { font-size: 13px; color: var(--muted); }
+  h4 { margin: 18px 0 8px; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+  .tag { font-size: 11px; font-weight: 500; padding: 1px 8px; border-radius: 999px; }
+  .tag.ok { background: #e3f4ea; color: #1b6b3a; }
+  .tag.no { background: var(--head); color: var(--muted); border: 1px solid var(--line); }
+  @media (prefers-color-scheme: dark) { .tag.ok { background: #183526; color: #7fd3a0; } }
+
+  /* 提示訊息 */
+  .msg { color: var(--muted); font-size: 13px; margin: 0 0 10px; }
+  .empty { text-align: center; color: var(--muted); padding: 28px 0; border: 1px dashed var(--line); border-radius: 8px; }
+  .error { color: var(--error); background: rgba(180, 35, 24, .07); padding: 10px 14px; border-radius: 8px; margin: 0; }
+  .loading { display: flex; align-items: center; gap: 10px; color: var(--muted); padding: 16px 0; margin: 0; }
+  .loading::before {
+    content: ""; width: 16px; height: 16px; border-radius: 50%;
+    border: 2px solid var(--line); border-top-color: var(--primary); animation: spin .7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  footer { text-align: center; color: var(--muted); font-size: 12px; padding-bottom: 32px; }
+
+  @media (max-width: 600px) {
+    .wrap { padding: 0 12px; }
+    .card { padding: 16px 12px; }
+    form > .field { flex: 1 1 140px; }
+    select { min-width: 0; width: 100%; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>CPBL <span>進階數據</span></h1>
+    <p>中華職棒一軍例行賽 1990–2026・原始數據即時計算 OPS+、FIP 等進階指標</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="card">
+    <h2>球員查詢</h2>
+    <form id="player-form">
+      <label class="field">球季 <select id="p-season"></select></label>
+      <label class="field">球隊 <select id="team"><option value="">全部</option></select></label>
+      <label class="field">守備位置 <select id="position"><option value="">全部</option></select></label>
+      <button type="submit">查詢</button>
+    </form>
+    <div id="player-list"></div>
+    <div id="player-detail"></div>
+  </section>
+
+  <section class="card">
+    <h2>排行榜</h2>
+    <form id="lb-form">
+      <label class="field">球季 <select id="lb-season"></select></label>
+      <label class="field">指標
+        <select id="stat">
+          <optgroup label="打者">
+            <option value="batting|OPS">OPS</option>
+            <option value="batting|OPS+">OPS+</option>
+            <option value="batting|AVG">AVG</option>
+            <option value="batting|OBP">OBP</option>
+            <option value="batting|SLG">SLG</option>
+            <option value="batting|ISO">ISO</option>
+            <option value="batting|BB%">BB%</option>
+            <option value="batting|K%">K%</option>
+            <option value="batting|BABIP">BABIP</option>
+          </optgroup>
+          <optgroup label="投手">
+            <option value="pitching|ERA">ERA</option>
+            <option value="pitching|FIP">FIP</option>
+            <option value="pitching|WHIP">WHIP</option>
+            <option value="pitching|K/9">K/9</option>
+            <option value="pitching|BB/9">BB/9</option>
+            <option value="pitching|K/BB">K/BB</option>
+            <option value="pitching|BABIP">BABIP（被打）</option>
+          </optgroup>
+        </select>
+      </label>
+      <label class="field">筆數 <select id="limit"><option>10</option><option>20</option><option>50</option></select></label>
+      <label class="field check"><input type="checkbox" id="qualified" checked> 只看符合規定</label>
+      <button type="submit">查詢</button>
+    </form>
+    <div id="leaderboard"></div>
+  </section>
+</main>
+
+<footer>資料來源：中華職棒大聯盟官網公開數據。僅供個人學習研究使用。</footer>
+
+<script>
+// 小數位數：打擊率類三位、ERA/FIP 等兩位、比率以百分比一位呈現
+const DECIMALS = { AVG: 3, OBP: 3, SLG: 3, OPS: 3, ISO: 3, BABIP: 3, "OPS+": 0,
+                   ERA: 2, FIP: 2, WHIP: 2, "K/9": 2, "BB/9": 2, "K/BB": 2 };
+const PERCENT = new Set(["BB%", "K%"]);
+
+// 球隊代表色（只用於名稱前的小圓點）
+const TEAM_COLORS = {
+  "味全龍": "#d0202f", "中信兄弟": "#f2b705", "統一7-ELEVEn獅": "#f08a00",
+  "富邦悍將": "#1d4f9c", "樂天桃猿": "#8a1538", "台鋼雄鷹": "#0f6b4f",
+};
+
+function fmt(stat, v) {
+  if (v === null || v === undefined) return "-";
+  if (PERCENT.has(stat)) return round(v * 100, 1) + "%";
+  if (stat in DECIMALS) return round(v, DECIMALS[stat]);
+  return String(v);
+}
+
+// toFixed 會受浮點誤差影響（1.485 實際存成 1.48499…，toFixed(2) 得 1.48），先加極小容差再四捨五入
+function round(v, d) {
+  const f = 10 ** d;
+  return (Math.round(v * f + 1e-9 * Math.sign(v)) / f).toFixed(d);
+}
+
+function esc(s) {
+  return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+}
+
+function team(name) {
+  return `<span class="team" style="--team:${TEAM_COLORS[name] || "#9aa3b2"}">${esc(name)}</span>`;
+}
+
+// cols: [{key, label, num, stat, cls, render}]；num 為 true 的欄位靠右對齊
+function table(cols, rows, extraClass = "") {
+  const cls = c => [c.num ? "num" : "", c.cls || ""].join(" ").trim();
+  const attr = c => cls(c) ? ` class="${cls(c)}"` : "";
+  const head = cols.map(c => `<th${attr(c)}>${esc(c.label)}</th>`).join("");
+  const body = rows.map(r => "<tr>" + cols.map(c => {
+    const v = c.render ? c.render(r) : esc(c.stat ? fmt(c.stat, r[c.key]) : r[c.key] ?? "-");
+    return `<td${attr(c)}>${v}</td>`;
+  }).join("") + "</tr>").join("");
+  return `<div class="scroll ${extraClass}"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+}
+
+async function load(el, url, render) {
+  el.innerHTML = '<p class="loading">載入中…</p>';
+  try {
+    const res = await fetch(url);
+    if (!(res.headers.get("content-type") || "").includes("application/json")) {
+      throw new Error("API 沒有回應 JSON。請先執行 uvicorn api:app，並從 http://127.0.0.1:8000/ 開啟本頁（不要用 Live Server 或直接開檔案）");
+    }
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || res.status);
+    el.innerHTML = render(data);
+  } catch (e) {
+    el.innerHTML = `<p class="error">錯誤：${esc(e.message)}</p>`;
+  }
+}
+
+const NOT_FOUND = '<p class="msg empty">查無資料</p>';
+
+// ---------- 球員查詢 ----------
+async function getJSON(url) {
+  const res = await fetch(url);
+  if (!(res.headers.get("content-type") || "").includes("application/json")) throw new Error("no-api");
+  return res.json();
+}
+
+function fillSelect(sel, values, keepFirst) {
+  const prev = sel.value;
+  while (sel.options.length > (keepFirst ? 1 : 0)) sel.remove(sel.options.length - 1);
+  values.forEach(([v, label]) => sel.add(new Option(label, v)));
+  if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
+}
+
+// 球隊、守備位置選項依球季更新（各年隊名不同，例如「兄弟」「Lamigo」）
+async function refreshPlayerFilters() {
+  const season = document.getElementById("p-season").value;
+  const players = await getJSON("/players" + (season ? "?season=" + season : ""));
+  for (const key of ["team", "position"]) {
+    const values = [...new Set(players.map(p => p[key]))].sort();
+    fillSelect(document.getElementById(key), values.map(v => [v, v]), true);
+  }
+}
+
+async function initFilters() {
+  try {
+    const seasons = await getJSON("/seasons");
+    const opts = seasons.map(x => [String(x.season), `${x.season}`]);
+    fillSelect(document.getElementById("p-season"), [["", "全部球季"], ...opts], false);
+    fillSelect(document.getElementById("lb-season"), opts, false);
+    document.getElementById("p-season").value = opts.length ? opts[0][0] : "";
+    await refreshPlayerFilters();
+  } catch (e) {
+    document.getElementById("player-list").innerHTML =
+      '<p class="error">無法連到 API。請先執行 uvicorn api:app，並從 http://127.0.0.1:8000/ 開啟本頁。</p>';
+  }
+}
+
+document.getElementById("p-season").addEventListener("change", refreshPlayerFilters);
+
+document.getElementById("player-form").addEventListener("submit", e => {
+  e.preventDefault();
+  const q = new URLSearchParams();
+  const teamName = document.getElementById("team").value;
+  const position = document.getElementById("position").value;
+  const season = document.getElementById("p-season").value;
+  if (season) q.set("season", season);
+  if (teamName) q.set("team", teamName);
+  if (position) q.set("position", position);
+  document.getElementById("player-detail").innerHTML = "";
+  load(document.getElementById("player-list"), "/players?" + q, players => players.length
+    ? `<p class="msg">共 ${players.length} 人，點姓名看成績</p>` + table([
+        { label: "姓名", render: p => `<a data-id="${esc(p.player_id)}">${esc(p.name)}</a>` },
+        { label: "球隊", render: p => team(p.team) },
+        { key: "position", label: "守備位置" },
+      ], players, "tall")
+    : NOT_FOUND);
+});
+
+document.getElementById("player-list").addEventListener("click", e => {
+  const id = e.target.dataset.id;
+  if (!id) return;
+  const el = document.getElementById("player-detail");
+  load(el, "/players/" + encodeURIComponent(id), renderPlayer)
+    .then(() => el.scrollIntoView({ behavior: "smooth", block: "start" }));
+});
+
+const BAT_RAW = ["G", "PA", "AB", "H", "2B", "3B", "HR", "BB", "HBP", "SO", "SF", "SB"];
+const BAT_ADV = ["AVG", "OBP", "SLG", "OPS", "OPS+", "ISO", "BB%", "K%", "BABIP"];
+const PIT_RAW = ["G", "GS", "IP", "H", "ER", "HR", "BB", "HBP", "SO", "BF", "W", "L", "SV"];
+const PIT_ADV = ["ERA", "FIP", "WHIP", "K/9", "BB/9", "K/BB", "BABIP"];
+
+// 每季一列：球季、球隊、原始數據、進階數據（底色區隔）；✓ 表示該季達規定門檻
+function careerTable(entries, rawKeys, advKeys) {
+  const rows = entries.map(e => {
+    const row = { season: e.season, team: e.team, qualified: e.qualified, ...e.raw };
+    advKeys.forEach(k => row["adv_" + k] = e.advanced[k]);
+    return row;
+  }).reverse();  // 最近的球季在上
+  return table([
+    { label: "球季", num: true, render: r => `${r.season}${r.qualified ? ' <span class="q" title="達規定門檻">✓</span>' : ""}` },
+    { label: "球隊", render: r => team(r.team) },
+    ...rawKeys.map(k => ({ key: k, label: k, num: true })),
+    ...advKeys.map((k, i) => ({ key: "adv_" + k, label: k, num: true, stat: k,
+                                cls: "adv" + (i === 0 ? " adv-start" : "") })),
+  ], rows);
+}
+
+function renderPlayer(p) {
+  const seasons = [...new Set([...p.batting, ...p.pitching].map(e => e.season))].sort();
+  const span = seasons.length
+    ? (seasons[0] === seasons[seasons.length - 1] ? `${seasons[0]} 球季` : `${seasons[0]}–${seasons[seasons.length - 1]}・${seasons.length} 季`)
+    : "";
+  let html = `<div class="player-head">
+      <h3>${esc(p.name)}</h3>
+      <span class="pill">${team(p.team)}</span>
+      <span class="pill">${esc(p.position)}</span>
+      <span class="season">${span}</span>
+    </div>`;
+  if (p.batting.length) html += "<h4>打擊</h4>" + careerTable(p.batting, BAT_RAW, BAT_ADV);
+  if (p.pitching.length) html += "<h4>投球</h4>" + careerTable(p.pitching, PIT_RAW, PIT_ADV);
+  if (!p.batting.length && !p.pitching.length) html += NOT_FOUND;
+  else html += '<p class="msg" style="margin-top:8px">✓ = 該季達規定打席／投球局數（依當季每隊出賽數計算）</p>';
+  return html;
+}
+
+// ---------- 排行榜 ----------
+// 各隊出賽數相同時直接顯示門檻；不同時（例：1999 年 91~94 場）說明門檻依各隊出賽數計算
+function gamesNote(data, group) {
+  const unit = group === "batting" ? "打席" : "投球局數";
+  const g = Object.values(data.team_games_by_team);
+  const min = Math.min(...g), max = Math.max(...g);
+  return min === max
+    ? `每隊 ${min} 場・規定${unit} ${data.qualified_threshold}`
+    : `各隊 ${min}–${max} 場・規定${unit}依各隊出賽數計算（×${group === "batting" ? "3.1" : "1.0"}）`;
+}
+document.getElementById("lb-form").addEventListener("submit", e => {
+  e.preventDefault();
+  const [group, stat] = document.getElementById("stat").value.split("|");
+  const q = new URLSearchParams({
+    stat, group,
+    season: document.getElementById("lb-season").value,
+    limit: document.getElementById("limit").value,
+    qualified: document.getElementById("qualified").checked,
+  });
+  load(document.getElementById("leaderboard"), "/leaderboard?" + q, data => {
+    if (!data.results.length) return NOT_FOUND;
+    const volume = group === "batting" ? { key: "PA", label: "PA", num: true }
+                                       : { key: "IP", label: "IP", num: true };
+    const note = data.qualified
+      ? `<p class="msg">${data.season} 球季・${gamesNote(data, group)}</p>`
+      : `<p class="msg">${data.season} 球季・含未達規定球員</p>`;
+    return note + table([
+      { label: "排名", num: true, render: r => `<span class="rank${r.rank <= 3 ? " r" + r.rank : ""}">${r.rank}</span>` },
+      { key: "name", label: "姓名" },
+      { label: "球隊", render: r => team(r.team) },
+      volume,
+      { key: "value", label: stat, num: true, stat, cls: "value" },
+    ], data.results);
+  });
+});
+
+initFilters();
+</script>
+</body>
+</html>
