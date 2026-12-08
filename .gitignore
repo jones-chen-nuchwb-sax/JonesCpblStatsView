@@ -14,3 +14,7 @@ data/
 *.json
 *.csv
 *.log
+
+# 例外：GitHub Pages 靜態版使用的資料（由 export_static.py 產生）
+!site-data/
+!site-data/**/*.json

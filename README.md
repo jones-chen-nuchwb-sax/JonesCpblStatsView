@@ -3,7 +3,9 @@
 從中華職棒大聯盟官網取得 1990–2026 一軍例行賽全隊全員的打擊與投球原始數據，存進 SQLite，
 以純函式計算進階數據（OPS+、FIP 等），並透過 FastAPI 與一頁式前端提供逐季查詢與排行榜。
 
-> 本專案僅供個人學習研究使用。數據版權屬中華職棒大聯盟所有。
+**線上展示**：https://jones-chen-nuchwb-sax.github.io/JonesCpblStatsView/ （GitHub Pages 靜態版，說明見第 5 節）
+
+> 本專案僅供個人學習研究使用，非營利。數據版權屬中華職棒大聯盟所有。
 
 ## 1. 專案動機
 
@@ -19,6 +21,8 @@ flowchart LR
     E[metrics.py<br/>進階數據純函式] --> D
     F[similar.py<br/>z-score + 最近鄰] --> D
     D -->|JSON| G[index.html<br/>原生 JS fetch]
+    C -->|export_static.py| H[site-data/*.json<br/>預先算好的靜態資料]
+    H -->|GitHub Pages| G
 ```
 
 | 檔案 | 職責 |
@@ -29,6 +33,7 @@ flowchart LR
 | `metrics.py` | 進階數據計算，純函式、不碰資料庫 |
 | `similar.py` | 相似球員計算（選配功能） |
 | `validate.py` | 逐季比對本專案算出的規定球員與官網名單 |
+| `export_static.py` | 把 API 的回傳內容預先算好，匯出成 `site-data/*.json`，供 GitHub Pages 使用 |
 | `api.py` | FastAPI 端點，查詢時即時計算進階數據 |
 | `index.html` | 前端頁面，由 API 的 `/` 提供 |
 | `tests/` | pytest 單元測試 |
@@ -180,6 +185,17 @@ uvicorn api:app                 # 啟動服務
 - 前端：http://127.0.0.1:8000/（頁面由 FastAPI 提供；請勿用 VS Code Live Server 或直接開啟 `index.html`，否則呼叫不到 API）
 - API 文件：http://127.0.0.1:8000/docs
 
+### GitHub Pages 靜態版
+
+GitHub Pages 只能提供靜態檔案，無法執行 FastAPI。因此用 `export_static.py` 把 API 會回傳的內容事先算好，
+匯出成 `site-data/*.json`（約 2,200 個檔案、5 MB）一起放進 repo。`index.html` 會自動判斷要用哪一種：
+
+- **API 模式**：由 `uvicorn api:app` 提供頁面時，`/seasons` 回傳 JSON，直接呼叫 API。
+- **靜態模式**：在 GitHub Pages 上 `/seasons` 不存在，就改讀 `site-data/`，排行榜的篩選與排序在瀏覽器完成。
+
+靜態檔的進階數據直接使用 `api.py` 的 `SeasonContext` 計算，和 API 出自同一套邏輯。
+抽查 42 位球員、64 種排行榜組合，兩種模式的結果完全一致。資料更新後重新執行 `python export_static.py`，再 commit `site-data/`。
+
 關於抓取：
 - 單抓一季（`python scraper.py --year 2026`）約 25 個請求、1~2 分鐘。全部 37 季約 480 個請求，約 20 分鐘。
 - 已抓過的球季會自動跳過；中途中斷時直接重跑即可續抓，不會重複發請求（`--force` 強制重抓）。
@@ -236,6 +252,10 @@ uvicorn api:app                 # 啟動服務
   仍失敗就停止，不持續重試。
 - 不使用代理或 IP 輪替，不破解任何驗證機制。
 - 只取公開的比賽統計數據，不抓取個人資料。
+
+**線上展示頁**：GitHub Pages 的網址是公開的，`site-data/` 內含 1990–2026 的球員成績，
+任何知道網址的人都看得到。這是作者個人使用的非營利展示頁；原始 HTML、原始 CSV 與資料庫仍不放進 repo。
+若中華職棒大聯盟提出要求，會立即移除 `site-data/` 並關閉線上展示。
 
 若官網日後明確禁止此類存取（例如發布 robots.txt 規則或使用條款），應停止使用本腳本。
 

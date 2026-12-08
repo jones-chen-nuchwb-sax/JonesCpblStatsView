@@ -252,16 +252,80 @@ function table(cols, rows, extraClass = "") {
   return `<div class="scroll ${extraClass}"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
 
-async function load(el, url, render) {
+// ---------- 資料來源 ----------
+// 兩種模式自動切換：
+//   api    由 FastAPI 提供本頁時（uvicorn api:app），直接呼叫 API
+//   static 放在 GitHub Pages 等純靜態主機時，讀取 export_static.py 匯出的 site-data/*.json，
+//          篩選與排序在瀏覽器完成（與 api.py 的邏輯相同）
+let MODE = null;
+const NO_DATA = "無法取得資料。請先執行 uvicorn api:app，並從 http://127.0.0.1:8000/ 開啟本頁（不要用 Live Server 或直接開檔案）";
+
+async function detectMode() {
+  try {
+    const r = await fetch("/seasons");
+    if (r.ok && (r.headers.get("content-type") || "").includes("application/json")) return MODE = "api";
+  } catch (e) { /* 改試靜態檔 */ }
+  try {
+    const r = await fetch("site-data/seasons.json");
+    if (r.ok) return MODE = "static";
+  } catch (e) { /* 兩者皆失敗 */ }
+  return MODE = "none";
+}
+
+const fileCache = {};
+function staticFile(name) {
+  if (!(name in fileCache)) {
+    fileCache[name] = fetch("site-data/" + name).then(r => {
+      if (!r.ok) { delete fileCache[name]; throw new Error("查無資料"); }
+      return r.json();
+    });
+  }
+  return fileCache[name];
+}
+
+// 越小越好的指標（與 api.py 的 ASCENDING 相同）
+const ASCENDING = new Set(["batting|K%", "pitching|ERA", "pitching|WHIP", "pitching|BB/9", "pitching|BABIP", "pitching|FIP"]);
+
+async function staticApi(path, p) {
+  if (path === "/seasons") return staticFile("seasons.json");
+  if (path === "/players") {
+    const list = await staticFile(p.season ? `players/${p.season}.json` : "players/all.json");
+    return list.filter(x => (!p.team || x.team === p.team) && (!p.position || x.position === p.position));
+  }
+  if (path.startsWith("/players/")) return staticFile(`player/${path.split("/")[2]}.json`);
+  if (path === "/leaderboard") {
+    const s = await staticFile(`leaderboard/${p.season}.json`);
+    const rows = s[p.group]
+      .filter(r => !p.qualified || r.qualified)
+      .map(r => ({ ...r, value: r.stats[p.stat] }))
+      .filter(r => r.value !== null && r.value !== undefined);
+    const asc = ASCENDING.has(p.group + "|" + p.stat);
+    rows.sort((a, b) => asc ? a.value - b.value : b.value - a.value);
+    return {
+      season: s.season, stat: p.stat, group: p.group, qualified: p.qualified,
+      team_games: s.team_games, team_games_by_team: s.team_games_by_team,
+      qualified_threshold: s.threshold[p.group],
+      results: rows.slice(0, Number(p.limit)).map((r, i) => ({ ...r, rank: i + 1 })),
+    };
+  }
+  throw new Error("不支援的查詢：" + path);
+}
+
+async function api(path, params = {}) {
+  if (MODE === null) await detectMode();
+  if (MODE === "static") return staticApi(path, params);
+  if (MODE !== "api") throw new Error(NO_DATA);
+  const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== "" && v !== null && v !== undefined));
+  const res = await fetch(path + (q.toString() ? "?" + q : ""));
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || res.status);
+  return data;
+}
+
+async function load(el, path, params, render) {
   el.innerHTML = '<p class="loading">載入中…</p>';
   try {
-    const res = await fetch(url);
-    if (!(res.headers.get("content-type") || "").includes("application/json")) {
-      throw new Error("API 沒有回應 JSON。請先執行 uvicorn api:app，並從 http://127.0.0.1:8000/ 開啟本頁（不要用 Live Server 或直接開檔案）");
-    }
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || res.status);
-    el.innerHTML = render(data);
+    el.innerHTML = render(await api(path, params));
   } catch (e) {
     el.innerHTML = `<p class="error">錯誤：${esc(e.message)}</p>`;
   }
@@ -270,12 +334,6 @@ async function load(el, url, render) {
 const NOT_FOUND = '<p class="msg empty">查無資料</p>';
 
 // ---------- 球員查詢 ----------
-async function getJSON(url) {
-  const res = await fetch(url);
-  if (!(res.headers.get("content-type") || "").includes("application/json")) throw new Error("no-api");
-  return res.json();
-}
-
 function fillSelect(sel, values, keepFirst) {
   const prev = sel.value;
   while (sel.options.length > (keepFirst ? 1 : 0)) sel.remove(sel.options.length - 1);
@@ -286,7 +344,7 @@ function fillSelect(sel, values, keepFirst) {
 // 球隊、守備位置選項依球季更新（各年隊名不同，例如「兄弟」「Lamigo」）
 async function refreshPlayerFilters() {
   const season = document.getElementById("p-season").value;
-  const players = await getJSON("/players" + (season ? "?season=" + season : ""));
+  const players = await api("/players", { season });
   for (const key of ["team", "position"]) {
     const values = [...new Set(players.map(p => p[key]))].sort();
     fillSelect(document.getElementById(key), values.map(v => [v, v]), true);
@@ -295,15 +353,14 @@ async function refreshPlayerFilters() {
 
 async function initFilters() {
   try {
-    const seasons = await getJSON("/seasons");
+    const seasons = await api("/seasons");
     const opts = seasons.map(x => [String(x.season), `${x.season}`]);
     fillSelect(document.getElementById("p-season"), [["", "全部球季"], ...opts], false);
     fillSelect(document.getElementById("lb-season"), opts, false);
     document.getElementById("p-season").value = opts.length ? opts[0][0] : "";
     await refreshPlayerFilters();
   } catch (e) {
-    document.getElementById("player-list").innerHTML =
-      '<p class="error">無法連到 API。請先執行 uvicorn api:app，並從 http://127.0.0.1:8000/ 開啟本頁。</p>';
+    document.getElementById("player-list").innerHTML = `<p class="error">${esc(NO_DATA)}</p>`;
   }
 }
 
@@ -311,15 +368,13 @@ document.getElementById("p-season").addEventListener("change", refreshPlayerFilt
 
 document.getElementById("player-form").addEventListener("submit", e => {
   e.preventDefault();
-  const q = new URLSearchParams();
-  const teamName = document.getElementById("team").value;
-  const position = document.getElementById("position").value;
-  const season = document.getElementById("p-season").value;
-  if (season) q.set("season", season);
-  if (teamName) q.set("team", teamName);
-  if (position) q.set("position", position);
+  const params = {
+    season: document.getElementById("p-season").value,
+    team: document.getElementById("team").value,
+    position: document.getElementById("position").value,
+  };
   document.getElementById("player-detail").innerHTML = "";
-  load(document.getElementById("player-list"), "/players?" + q, players => players.length
+  load(document.getElementById("player-list"), "/players", params, players => players.length
     ? `<p class="msg">共 ${players.length} 人，點姓名看成績</p>` + table([
         { label: "姓名", render: p => `<a data-id="${esc(p.player_id)}">${esc(p.name)}</a>` },
         { label: "球隊", render: p => team(p.team) },
@@ -332,7 +387,7 @@ document.getElementById("player-list").addEventListener("click", e => {
   const id = e.target.dataset.id;
   if (!id) return;
   const el = document.getElementById("player-detail");
-  load(el, "/players/" + encodeURIComponent(id), renderPlayer)
+  load(el, "/players/" + encodeURIComponent(id), {}, renderPlayer)
     .then(() => el.scrollIntoView({ behavior: "smooth", block: "start" }));
 });
 
@@ -388,13 +443,13 @@ function gamesNote(data, group) {
 document.getElementById("lb-form").addEventListener("submit", e => {
   e.preventDefault();
   const [group, stat] = document.getElementById("stat").value.split("|");
-  const q = new URLSearchParams({
+  const params = {
     stat, group,
     season: document.getElementById("lb-season").value,
     limit: document.getElementById("limit").value,
     qualified: document.getElementById("qualified").checked,
-  });
-  load(document.getElementById("leaderboard"), "/leaderboard?" + q, data => {
+  };
+  load(document.getElementById("leaderboard"), "/leaderboard", params, data => {
     if (!data.results.length) return NOT_FOUND;
     const volume = group === "batting" ? { key: "PA", label: "PA", num: true }
                                        : { key: "IP", label: "IP", num: true };
