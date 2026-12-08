@@ -23,7 +23,7 @@ app = FastAPI(title="CPBL 進階數據 API", description="中華職棒一軍例�
 BATTING_RAW = ["G", "PA", "AB", "H", "2B", "3B", "HR", "BB", "HBP", "SO", "SF", "SB"]
 PITCHING_RAW = ["G", "GS", "IP_outs", "H", "ER", "HR", "BB", "HBP", "SO", "BF", "W", "L", "SV"]
 BATTING_STATS = ["AVG", "OBP", "SLG", "OPS", "OPS+", "ISO", "BB%", "K%", "BABIP"]
-PITCHING_STATS = ["ERA", "WHIP", "K/9", "BB/9", "K/BB", "BABIP", "FIP"]
+PITCHING_STATS = ["ERA", "ERA+", "WHIP", "K/9", "BB/9", "K/BB", "BABIP", "FIP"]
 # 越小越好的指標，排行榜由小到大排序
 ASCENDING = {("batting", "K%"), ("pitching", "ERA"), ("pitching", "WHIP"),
              ("pitching", "BB/9"), ("pitching", "BABIP"), ("pitching", "FIP")}
@@ -59,7 +59,9 @@ class SeasonContext:
         self.n_teams = len(self.team_games)
         self.games = metrics.team_games(sum(self.team_games.values()), self.n_teams)  # 聯盟平均，顯示用
         self.league_batting = metrics.league_batting_totals([batting_raw(b) for b in batting])
-        self.c_fip = metrics.fip_constant(metrics.league_pitching_totals([pitching_raw(p) for p in pitching]))
+        league_pitching = metrics.league_pitching_totals([pitching_raw(p) for p in pitching])
+        self.c_fip = metrics.fip_constant(league_pitching)
+        self.lg_era = metrics.era(league_pitching["ER"], league_pitching["IP"])
 
     def batting(self, row: BattingSeason) -> dict:
         raw = batting_raw(row)
@@ -70,7 +72,7 @@ class SeasonContext:
     def pitching(self, row: PitchingSeason) -> dict:
         raw = pitching_raw(row)
         return {"season": row.season, "team": row.team, "raw": raw,
-                "advanced": metrics.pitching_metrics(raw, self.c_fip),
+                "advanced": metrics.pitching_metrics(raw, self.c_fip, self.lg_era),
                 "qualified": metrics.outs_to_ip(row.IP_outs) >= metrics.qualified_ip(self.team_games.get(row.team, self.games))}
 
 

@@ -188,6 +188,7 @@
           </optgroup>
           <optgroup label="投手">
             <option value="pitching|ERA">ERA</option>
+            <option value="pitching|ERA+">ERA+</option>
             <option value="pitching|FIP">FIP</option>
             <option value="pitching|WHIP">WHIP</option>
             <option value="pitching|K/9">K/9</option>
@@ -209,7 +210,7 @@
 
 <script>
 // 小數位數：打擊率類三位、ERA/FIP 等兩位、比率以百分比一位呈現
-const DECIMALS = { AVG: 3, OBP: 3, SLG: 3, OPS: 3, ISO: 3, BABIP: 3, "OPS+": 0,
+const DECIMALS = { AVG: 3, OBP: 3, SLG: 3, OPS: 3, ISO: 3, BABIP: 3, "OPS+": 0, "ERA+": 0,
                    ERA: 2, FIP: 2, WHIP: 2, "K/9": 2, "BB/9": 2, "K/BB": 2 };
 const PERCENT = new Set(["BB%", "K%"]);
 
@@ -394,7 +395,7 @@ document.getElementById("player-list").addEventListener("click", e => {
 const BAT_RAW = ["G", "PA", "AB", "H", "2B", "3B", "HR", "BB", "HBP", "SO", "SF", "SB"];
 const BAT_ADV = ["AVG", "OBP", "SLG", "OPS", "OPS+", "ISO", "BB%", "K%", "BABIP"];
 const PIT_RAW = ["G", "GS", "IP", "H", "ER", "HR", "BB", "HBP", "SO", "BF", "W", "L", "SV"];
-const PIT_ADV = ["ERA", "FIP", "WHIP", "K/9", "BB/9", "K/BB", "BABIP"];
+const PIT_ADV = ["ERA", "ERA+", "FIP", "WHIP", "K/9", "BB/9", "K/BB", "BABIP"];
 
 // 每季一列：球季、球隊、原始數據、進階數據（底色區隔）；✓ 表示該季達規定門檻
 function careerTable(entries, rawKeys, advKeys) {

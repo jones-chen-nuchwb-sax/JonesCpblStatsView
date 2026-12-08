@@ -185,11 +185,25 @@ def league_pitching_totals(rows: list[Mapping[str, int]]) -> dict[str, float]:
     return totals
 
 
-def pitching_metrics(s: Mapping[str, int], c_fip: float | None) -> dict[str, float | None]:
-    """s 需含 IP_outs、H、ER、HR、BB、HBP、SO、BF；c_fip 由 fip_constant 算出。"""
+def era_plus(era_value: float | None, lg_era: float | None) -> float | None:
+    """ERA+ = 100 × 聯盟ERA / 球員ERA。100 為聯盟平均，越高越好（ERA 越低，ERA+ 越高）。
+
+    ERA 為 0 時無法計算（除以 0），回傳 None。未做球場校正，理由同 OPS+。
+    """
+    if not era_value or lg_era is None:
+        return None
+    return 100 * lg_era / era_value
+
+
+def pitching_metrics(s: Mapping[str, int], c_fip: float | None,
+                     lg_era: float | None = None) -> dict[str, float | None]:
+    """s 需含 IP_outs、H、ER、HR、BB、HBP、SO、BF；c_fip 由 fip_constant 算出；
+    lg_era 為聯盟 ERA（算 ERA+ 用，可由 league_pitching_totals 的 ER、IP 求得）。"""
     ip = outs_to_ip(s["IP_outs"])
+    e = era(s["ER"], ip)
     return {
-        "ERA": era(s["ER"], ip),
+        "ERA": e,
+        "ERA+": era_plus(e, lg_era),
         "WHIP": whip(s["BB"], s["H"], ip),
         "K/9": k_per_9(s["SO"], ip),
         "BB/9": bb_per_9(s["BB"], ip),

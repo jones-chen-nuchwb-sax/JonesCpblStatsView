@@ -184,7 +184,24 @@ def test_pitching_metrics_bundle():
     # FIP 去常數部分：(13×3 + 3×(43+7) − 2×136) / 133.333 = −83 / 133.333 = −0.6225
     assert r["FIP"] == pytest.approx(-0.6225 + 3.0)
     assert r["ERA"] == pytest.approx(1.485)
-    assert set(r) == {"ERA", "WHIP", "K/9", "BB/9", "K/BB", "BABIP", "FIP"}
+    assert set(r) == {"ERA", "ERA+", "WHIP", "K/9", "BB/9", "K/BB", "BABIP", "FIP"}
+    assert r["ERA+"] is None  # 沒給聯盟 ERA 時無法計算
+
+
+def test_era_plus():
+    # 聯盟 ERA 4.00、球員 ERA 2.00 → 100 × 4.00 / 2.00 = 200
+    assert m.era_plus(2.00, 4.00) == pytest.approx(200)
+    # 與聯盟平均相同 → 100
+    assert m.era_plus(4.00, 4.00) == pytest.approx(100)
+    # 蔣銲 ERA 1.485，代入聯盟 ERA 3.50 → 100 × 3.50 / 1.485 = 235.69
+    assert m.era_plus(1.485, 3.50) == pytest.approx(235.690236, abs=1e-6)
+    # ERA 為 0 無法計算
+    assert m.era_plus(0.0, 4.00) is None
+
+
+def test_pitching_metrics_with_league_era():
+    r = m.pitching_metrics(PITCHER, c_fip=3.0, lg_era=3.50)
+    assert r["ERA+"] == pytest.approx(100 * 3.50 / 1.485)
 
 
 # ---------------- 門檻 ----------------
