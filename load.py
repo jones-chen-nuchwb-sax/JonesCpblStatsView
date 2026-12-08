@@ -21,6 +21,7 @@ from sqlalchemy.dialects.sqlite import insert
 from db import BattingSeason, PitchingSeason, Player, SessionLocal, TeamSeason, init_db
 
 RAW_DIR = Path(__file__).parent / "data" / "raw"
+NO_POSITION = "-"  # 官網未提供守備位置（只有現役一軍名單有），照實留空，不猜測
 MISSING_NAME = "（官網未提供姓名）"
 
 BATTING_STATS = ["G", "PA", "AB", "H", "2B", "3B", "HR", "BB", "HBP", "SO", "SF", "SB"]
@@ -101,7 +102,7 @@ def main() -> None:
         upsert(session, PitchingSeason, pitching_all, ["player_id", "season"])
 
         # players：球隊取資料庫中該球員「最近一季」的球隊（含先前載入的球季，只載入舊球季時不會蓋掉）；
-        # 守備位置以官網現役名單為準，名單外（退休、二軍等）的球員：有投球成績者標「投手」，其餘標「未知」。
+        # 守備位置以官網現役名單為準，名單外（退休、二軍等）的球員：有投球成績者標「投手」，其餘標「-」。
         latest: dict[str, tuple[int, str]] = {}
         pitchers = set(session.scalars(select(PitchingSeason.player_id).distinct()))
         for model in (BattingSeason, PitchingSeason):
@@ -116,7 +117,7 @@ def main() -> None:
             if pid in roster:
                 position, team = roster[pid]["position"], roster[pid]["team"]
             else:
-                position = "投手" if pid in pitchers else "未知"
+                position = "投手" if pid in pitchers else NO_POSITION
             # 官網極少數紀錄的球員連結沒有姓名（例：2022 中信兄弟 acnt=0000006837），照實標示，不猜測；
             # 數據仍保留，否則聯盟加總（FIP 常數、規定門檻）會失真
             name = names.get(pid) or known.get(pid) or MISSING_NAME
